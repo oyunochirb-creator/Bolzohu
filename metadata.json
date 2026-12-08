@@ -1,0 +1,6 @@
+{
+  "name": "Bolzoo Date — Болзооны урилга, эвлэрлийн захиа 💌",
+  "description": "Crush-даа болон хайртай хүндээ зориулсан хамгийн хямд болзооны урилга, эвлэрлийн захиа үүсгэх хөөрхөн ягаан, бүдэг цэнхэр өнгө аястай платформ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
