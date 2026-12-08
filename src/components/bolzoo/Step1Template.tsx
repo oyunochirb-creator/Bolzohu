@@ -71,12 +71,9 @@ export const Step1Template: React.FC<Step1TemplateProps> = ({
               </p>
 
               {/* Preview bubble */}
-              <div className="mt-4 pt-3 border-t border-[#F8D7E2]/70 flex items-center justify-between text-xs text-[#8B7489]">
-                <span className="truncate pr-2 font-handwriting text-base text-[#FF6B9D]">
+              <div className="mt-4 pt-3 border-t border-[#F8D7E2]/70 flex items-center text-xs text-[#8B7489]">
+                <span className="truncate font-handwriting text-base text-[#FF6B9D]">
                   &ldquo;{option.defaultHeadline}&rdquo;
-                </span>
-                <span className="text-[#A0C4FF] font-bold group-hover:translate-x-1 transition-transform shrink-0">
-                  Сонгох →
                 </span>
               </div>
 
