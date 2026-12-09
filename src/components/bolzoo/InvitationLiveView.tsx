@@ -1,9 +1,19 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Volume2, VolumeX, Sparkles, Check, ArrowLeft, Calendar, Utensils, Compass, Youtube, CheckSquare, Square, Send, Clock, Copy } from 'lucide-react';
+import { Volume2, VolumeX, Sparkles, Check, ArrowLeft, Calendar, Utensils, Compass, Youtube, CheckSquare, Square, Send, Clock, Copy, MapPin, Mail } from 'lucide-react';
 import { InvitationData } from '../../types/bolzoo.ts';
 import { COLOR_THEMES, MUSIC_TRACKS, FOOD_OPTIONS, ACTIVITY_OPTIONS, PRESET_DATE_OPTIONS } from '../../data/bolzooData.ts';
 import { DateCalendarPicker } from './DateCalendarPicker.tsx';
+import { buildRsvpEmailContent } from '../../utils/invitationShare.ts';
+
+const PRESET_PLACES = [
+  'Хотын төв / УИД',
+  'Тусгай тухтай кафе',
+  'Кино театр',
+  'Зайсан / Цэцэрлэгт хүрээлэн',
+  'Шангри-Ла / Үзвэр',
+  'Уулзаад хамт шийднэ',
+];
 
 interface InvitationLiveViewProps {
   invitation: InvitationData;
@@ -14,6 +24,7 @@ interface InvitationLiveViewProps {
     accepted: boolean;
     pickedDate?: string;
     pickedTime?: string;
+    pickedPlace?: string;
     pickedActivities?: string[];
     pickedFoods?: string[];
     customNote?: string;
@@ -45,6 +56,9 @@ export const InvitationLiveView: React.FC<InvitationLiveViewProps> = ({
   const [chosenTime, setChosenTime] = useState<string>(
     invitation.rsvpResponse?.pickedTime || PRESET_DATE_OPTIONS[1].time
   );
+  const [chosenPlace, setChosenPlace] = useState<string>(
+    invitation.rsvpResponse?.pickedPlace || PRESET_PLACES[0]
+  );
   const [chosenActivities, setChosenActivities] = useState<string[]>(
     invitation.rsvpResponse?.pickedActivities || (invitation.selectedActivities.length > 0 ? invitation.selectedActivities.slice(0, 3) : ['movie', 'photobooth', 'cafe'])
   );
@@ -53,6 +67,19 @@ export const InvitationLiveView: React.FC<InvitationLiveViewProps> = ({
   );
   const [recipientNote, setRecipientNote] = useState<string>(
     invitation.rsvpResponse?.customNote || ''
+  );
+
+  const rsvpEmail = useMemo(
+    () =>
+      buildRsvpEmailContent(invitation, {
+        pickedDate: chosenDate,
+        pickedTime: chosenTime,
+        pickedPlace: chosenPlace,
+        pickedActivities: chosenActivities,
+        pickedFoods: chosenFoods,
+        customNote: recipientNote,
+      }),
+    [invitation, chosenDate, chosenTime, chosenPlace, chosenActivities, chosenFoods, recipientNote]
   );
 
   // Runaway No Button logic
@@ -130,6 +157,7 @@ export const InvitationLiveView: React.FC<InvitationLiveViewProps> = ({
         accepted: true,
         pickedDate: chosenDate,
         pickedTime: chosenTime,
+        pickedPlace: chosenPlace,
         pickedActivities: chosenActivities,
         pickedFoods: chosenFoods,
         customNote: recipientNote,
@@ -393,99 +421,137 @@ export const InvitationLiveView: React.FC<InvitationLiveViewProps> = ({
                   )}
                 </div>
               ) : isFinalSubmitted ? (
-                /* Step 3: Final Confirmed Celebration View */
+                /* Step 3: 1-Page Confirmed Plan Summary & Send to Sender Email */
                 <motion.div
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-pink-100 via-rose-50 to-blue-100 border border-pink-300 shadow-md text-center space-y-4"
+                  className="p-5 sm:p-8 rounded-3xl bg-gradient-to-br from-pink-100 via-rose-50 to-blue-100 border border-pink-300 shadow-md text-center space-y-5"
                 >
-                  <div className="text-4xl animate-bounce">🎉💖🥳</div>
-                  <h3 className="text-xl sm:text-2xl font-black text-[#FF4D82] font-rounded">
-                    YAYYY! Болзооны тов амжилттай баталгаажлаа!
-                  </h3>
-                  <p className="text-xs sm:text-sm text-[#4A3E4E] font-body max-w-md mx-auto">
-                    {invitation.senderName} таны сонгосон цаг болон хийх зүйлсийг хараад маш их баярлах болно!
-                  </p>
+                  <div className="space-y-1.5">
+                    <div className="text-4xl animate-bounce">🎉💖🥳</div>
+                    <span className="inline-block text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full bg-white text-[#FF4D82] border border-pink-200">
+                      Болзооны 1 нүүр төлөвлөгөө
+                    </span>
+                    <h3 className="text-xl sm:text-2xl font-black text-[#FF4D82] font-rounded">
+                      YAYYY! Таны сонголт бэлэн боллоо!
+                    </h3>
+                    <p className="text-xs sm:text-sm text-[#4A3E4E] font-body max-w-md mx-auto">
+                      Хаана, хэзээ, юу хийхийг харуулсан доорх 1 нүүрийг{' '}
+                      <strong>{invitation.senderName}</strong> руу илгээгээрэй.
+                    </p>
+                  </div>
 
-                  {/* Summary of what recipient picked */}
-                  <div className="p-4 rounded-2xl bg-white/90 border border-pink-200 text-left text-xs sm:text-sm space-y-2 font-rounded">
-                    <div className="flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-[#FF4D82]" />
-                      <span><strong>Уулзах хугацаа:</strong> {chosenDate} ({chosenTime})</span>
+                  {/* Single-page visual summary card: Where, When, What to do */}
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white/95 border-2 border-pink-200 text-left text-xs sm:text-sm space-y-3 font-rounded shadow-inner">
+                    <div className="pb-2 border-b border-pink-100 flex items-center justify-between text-xs text-[#8B7489]">
+                      <span className="font-bold text-[#FF4D82]">
+                        {invitation.crushName} 💖 {invitation.senderName}
+                      </span>
+                      <span>1 нүүр төлөвлөгөө</span>
+                    </div>
+
+                    <div className="flex items-start gap-2.5">
+                      <Calendar className="w-4 h-4 text-[#FF4D82] shrink-0 mt-0.5" />
+                      <div>
+                        <span className="text-[11px] text-[#8B7489] block">Хэзээ уулзах вэ:</span>
+                        <strong className="text-[#4A3E4E]">
+                          {chosenDate} · {chosenTime}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-2.5">
+                      <MapPin className="w-4 h-4 text-[#38BDF8] shrink-0 mt-0.5" />
+                      <div>
+                        <span className="text-[11px] text-[#8B7489] block">Хаана уулзах вэ:</span>
+                        <strong className="text-[#4A3E4E]">
+                          {chosenPlace || 'Хамтдаа уулзаж шийднэ'}
+                        </strong>
+                      </div>
                     </div>
 
                     {chosenActivities.length > 0 && (
-                      <div className="flex items-start gap-2">
+                      <div className="flex items-start gap-2.5">
                         <Compass className="w-4 h-4 text-[#A0C4FF] shrink-0 mt-0.5" />
                         <div>
-                          <strong>Хамт хийх зүйлс:</strong>{' '}
-                          {chosenActivities
-                            .map((aId) => ACTIVITY_OPTIONS.find((a) => a.id === aId)?.name)
-                            .filter(Boolean)
-                            .join(', ')}
+                          <span className="text-[11px] text-[#8B7489] block">Юу хийх вэ:</span>
+                          <span className="font-bold text-[#4A3E4E]">
+                            {rsvpEmail.activityNames.join(', ')}
+                          </span>
                         </div>
                       </div>
                     )}
 
                     {chosenFoods.length > 0 && (
-                      <div className="flex items-start gap-2">
+                      <div className="flex items-start gap-2.5">
                         <Utensils className="w-4 h-4 text-[#FF6B9D] shrink-0 mt-0.5" />
                         <div>
-                          <strong>Хамт идэх хоол:</strong>{' '}
-                          {chosenFoods
-                            .map((fId) => FOOD_OPTIONS.find((f) => f.id === fId)?.name)
-                            .filter(Boolean)
-                            .join(', ')}
+                          <span className="text-[11px] text-[#8B7489] block">Юу идэх вэ:</span>
+                          <span className="font-bold text-[#4A3E4E]">
+                            {rsvpEmail.foodNames.join(', ')}
+                          </span>
                         </div>
                       </div>
                     )}
 
                     {recipientNote && (
                       <div className="p-2.5 rounded-xl bg-pink-50 border border-pink-200 font-handwriting text-base text-[#4A3E4E]">
-                        Таны хариу зурвас: &ldquo;{recipientNote}&rdquo;
+                        Зурвас: &ldquo;{recipientNote}&rdquo;
                       </div>
                     )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const acts = chosenActivities
-                        .map((aId) => ACTIVITY_OPTIONS.find((a) => a.id === aId)?.name)
-                        .filter(Boolean)
-                        .join(', ');
-                      const foods = chosenFoods
-                        .map((fId) => FOOD_OPTIONS.find((f) => f.id === fId)?.name)
-                        .filter(Boolean)
-                        .join(', ');
-                      const summaryText = [
-                        `💖 ${invitation.senderName}-д зориулсан хариу:`,
-                        `✅ Тэгье! Болзоонд явна 🥰`,
-                        `📅 Хугацаа: ${chosenDate} (${chosenTime})`,
-                        acts ? `🎡 Хамт хийх зүйлс: ${acts}` : '',
-                        foods ? `🍜 Хамт идэх хоол: ${foods}` : '',
-                        recipientNote ? `💌 Зурвас: ${recipientNote}` : '',
-                      ]
-                        .filter(Boolean)
-                        .join('\n');
-                      navigator.clipboard.writeText(summaryText);
-                      setCopiedReply(true);
-                      setTimeout(() => setCopiedReply(false), 2500);
-                    }}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white border border-pink-200 text-xs sm:text-sm font-bold text-[#FF4D82] hover:bg-pink-50 transition-all cursor-pointer shadow-xs"
-                  >
-                    {copiedReply ? (
+                  {/* Direct Email Dispatch to Sender's Email */}
+                  <div className="space-y-2.5">
+                    {rsvpEmail.senderEmail ? (
                       <>
-                        <Check className="w-4 h-4 text-emerald-500" />
-                        <span>Хариу хуулагдлаа! Чатаар явуулаарай 💌</span>
+                        <div className="text-xs font-bold text-[#6E5A6D]">
+                          ✉️ Илгээх хаяг: <span className="text-[#FF4D82]">{rsvpEmail.senderEmail}</span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <a
+                            href={rsvpEmail.gmailUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-gradient-to-r from-[#FF6B9D] to-[#A0C4FF] text-white text-xs sm:text-sm font-black font-rounded shadow-md hover:opacity-95 active:scale-95 transition-all"
+                          >
+                            <Send className="w-4 h-4" />
+                            <span>Gmail-ээр {invitation.senderName} руу явуулах</span>
+                          </a>
+
+                          <a
+                            href={rsvpEmail.mailtoUrl}
+                            className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-white border-2 border-[#FF6B9D] text-[#FF4D82] text-xs sm:text-sm font-black font-rounded hover:bg-pink-50 transition-all"
+                          >
+                            <Mail className="w-4 h-4" />
+                            <span>Мэйл апп-аар илгээх</span>
+                          </a>
+                        </div>
                       </>
-                    ) : (
-                      <>
-                        <Copy className="w-4 h-4" />
-                        <span>Хариугаа хуулж {invitation.senderName}-д илгээх</span>
-                      </>
-                    )}
-                  </button>
+                    ) : null}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(rsvpEmail.body);
+                        setCopiedReply(true);
+                        setTimeout(() => setCopiedReply(false), 2500);
+                      }}
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white border border-pink-200 text-xs sm:text-sm font-bold text-[#FF4D82] hover:bg-pink-50 transition-all cursor-pointer shadow-xs"
+                    >
+                      {copiedReply ? (
+                        <>
+                          <Check className="w-4 h-4 text-emerald-500" />
+                          <span>1 нүүр төлөвлөгөө хуулагдлаа! 💌</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-4 h-4" />
+                          <span>1 нүүр төлөвлөгөөг хуулах</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </motion.div>
               ) : (
                 /* Step 2: RECIPIENT CHOOSES TIME & ACTIVITIES & FOOD */
@@ -605,12 +671,53 @@ export const InvitationLiveView: React.FC<InvitationLiveViewProps> = ({
                     )}
                   </div>
 
-                  {/* 2. Pick Activities (16 Choices!) */}
+                  {/* 2. Pick Meeting Place ("Хаана уулзах вэ?") */}
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white/80 border border-[#F8D7E2] space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-sm font-bold text-[#4A3E4E] font-rounded">
+                        <MapPin className="w-4 h-4 text-[#38BDF8]" />
+                        <span>2. Хаана уулзах вэ? (Газраа сонгох)</span>
+                      </div>
+                      <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-[#0284C7] font-bold truncate max-w-[180px]">
+                        {chosenPlace || 'Сонгоогүй'}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {PRESET_PLACES.map((place) => {
+                        const isSelected = chosenPlace === place;
+                        return (
+                          <button
+                            key={place}
+                            type="button"
+                            onClick={() => setChosenPlace(place)}
+                            className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                              isSelected
+                                ? 'border-[#38BDF8] bg-sky-50 text-[#0284C7] shadow-xs'
+                                : 'border-[#F8D7E2] bg-white text-[#4A3E4E] hover:bg-sky-50/40'
+                            }`}
+                          >
+                            📍 {place}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <input
+                      type="text"
+                      placeholder="Эсвэл уулзах газрын нэрийг өөрөө бичээрэй (жишээ нь: Blue Sky, Caffe Bene)..."
+                      value={chosenPlace}
+                      onChange={(e) => setChosenPlace(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#F8D7E2] text-xs font-bold focus:outline-none focus:border-[#38BDF8]"
+                    />
+                  </div>
+
+                  {/* 3. Pick Activities (16 Choices!) */}
                   <div className="p-4 sm:p-5 rounded-2xl bg-white/80 border border-[#F8D7E2] space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 text-sm font-bold text-[#4A3E4E] font-rounded">
                         <Compass className="w-4 h-4 text-[#A0C4FF]" />
-                        <span>2. Хамтдаа юу хийх вэ? (Дуртайгаа сонгох)</span>
+                        <span>3. Хамтдаа юу хийх вэ? (Дуртайгаа сонгох)</span>
                       </div>
                       <span className="text-[11px] text-[#FF6B9D] font-bold">Олон сонгож болно</span>
                     </div>
@@ -644,12 +751,12 @@ export const InvitationLiveView: React.FC<InvitationLiveViewProps> = ({
                     </div>
                   </div>
 
-                  {/* 3. Pick Foods (8 Choices) */}
+                  {/* 4. Pick Foods (8 Choices) */}
                   <div className="p-4 sm:p-5 rounded-2xl bg-white/80 border border-[#F8D7E2] space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 text-sm font-bold text-[#4A3E4E] font-rounded">
                         <Utensils className="w-4 h-4 text-[#FF6B9D]" />
-                        <span>3. Хамт юу идэх вэ?</span>
+                        <span>4. Хамт юу идэх вэ?</span>
                       </div>
                       <span className="text-[11px] text-[#8B7489]">Сонгох</span>
                     </div>

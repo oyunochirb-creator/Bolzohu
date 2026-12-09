@@ -114,9 +114,9 @@ export const LiveMiniPreview: React.FC<LiveMiniPreviewProps> = ({
                 {/* Footer of mini card */}
                 <div className="pt-1 flex items-center justify-between text-[10px] text-[#6E5A6D]">
                   <span className="font-bold truncate">Илгээгч: {invitation.senderName || 'Та'}</span>
-                  {invitation.recipientEmail ? (
+                  {invitation.senderEmail ? (
                     <span className="text-[#FF4D82] font-bold truncate ml-1 max-w-[125px]">
-                      ✉️ {invitation.recipientEmail}
+                      ✉️ {invitation.senderEmail}
                     </span>
                   ) : invitation.dateDay ? (
                     <span className="text-[#FF4D82] font-extrabold truncate ml-1">

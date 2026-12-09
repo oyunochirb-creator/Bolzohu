@@ -34,7 +34,7 @@ export function encodeInvitationPayload(invitation: InvitationData): string {
     c: invitation.crushName,
     s: invitation.senderName,
     n: invitation.nickname || '',
-    e: invitation.recipientEmail || '',
+    se: invitation.senderEmail || '',
     t: invitation.colorTheme,
     mt: invitation.musicType,
     yq: invitation.youtubeQuery,
@@ -92,7 +92,7 @@ export function decodeInvitationFromUrl(hash: string, search = ''): {
       crushName: parsed.c || 'Миний Crush',
       senderName: parsed.s || 'Нууц бишрэгч',
       nickname: parsed.n || '',
-      recipientEmail: parsed.e || '',
+      senderEmail: parsed.se || '',
       colorTheme: parsed.t || COLOR_THEMES[0].id,
       musicType: parsed.mt === 'preset' ? 'preset' : 'youtube',
       youtubeQuery: parsed.yq || '',
@@ -122,99 +122,94 @@ export function buildShareUrl(invitation: InvitationData): string {
   return `${window.location.origin}${window.location.pathname}#invite=${token}`;
 }
 
-export interface EmailInvitationContent {
-  recipientEmail: string;
-  recipientGreeting: string;
+export interface RsvpEmailContent {
+  senderEmail: string;
   subject: string;
   body: string;
-  activityNames: string[];
-  foodNames: string[];
-  dateSummary: string;
   mailtoUrl: string;
   gmailUrl: string;
+  activityNames: string[];
+  foodNames: string[];
 }
 
 /**
- * Formats the invitation email strictly starting from
- * "Сайн уу, {Crush} минь," down through the list of things to do together ("Хамт хийх зүйлсийн жагсаалт"),
- * plus a direct link to open the interactive "Шууд харагдац" view.
+ * Formats the 1-page confirmation summary showing Where, When, and What to do
+ * so the recipient can send it straight back to the sender's email (senderEmail).
  */
-export function buildEmailInvitationContent(
+export function buildRsvpEmailContent(
   invitation: InvitationData,
-  shareUrl: string
-): EmailInvitationContent {
-  const recipientDisplay = invitation.nickname
-    ? `${invitation.nickname} (${invitation.crushName})`
-    : invitation.crushName || 'Миний Crush';
-
-  const recipientGreeting = `Сайн уу, ${recipientDisplay} минь,`;
-
-  const activityNames = invitation.selectedActivities
+  choices: {
+    pickedDate: string;
+    pickedTime: string;
+    pickedPlace: string;
+    pickedActivities: string[];
+    pickedFoods: string[];
+    customNote?: string;
+  }
+): RsvpEmailContent {
+  const activityNames = choices.pickedActivities
     .map((id) => ACTIVITY_OPTIONS.find((a) => a.id === id))
     .filter((item): item is NonNullable<typeof item> => Boolean(item))
     .map((item) => `${item.emoji} ${item.name}`);
 
-  const foodNames = invitation.selectedFoods
+  const foodNames = choices.pickedFoods
     .map((id) => FOOD_OPTIONS.find((f) => f.id === id))
     .filter((item): item is NonNullable<typeof item> => Boolean(item))
     .map((item) => `${item.emoji} ${item.name}`);
 
-  const dateSummary = invitation.letRecipientChooseDate
-    ? 'Уулзах өдөр, цагаа чи өөрөө сонгоорой 🌸'
-    : [invitation.suggestedDateDay || invitation.dateDay, invitation.suggestedDateTime || invitation.dateTime]
-        .filter(Boolean)
-        .join(' · ') || 'Тохиролцох боломжтой';
+  const recipientLabel = invitation.nickname
+    ? `${invitation.nickname} (${invitation.crushName})`
+    : invitation.crushName || 'Хүлээн авагч';
 
-  const activitiesSection =
+  const activitiesBlock =
     activityNames.length > 0
       ? activityNames.map((name, idx) => `  ${idx + 1}. ${name}`).join('\n')
-      : '  1. 🎬 Хамт кино үзэж цагийг гоё өнгөрөөх';
+      : '  • Хамтдаа сайхан цагийг өнгөрөөнө';
 
-  const foodsSection =
+  const foodsBlock =
     foodNames.length > 0
-      ? `\n\nХамт идэх хоол, амттан:\n${foodNames.map((name) => `  • ${name}`).join('\n')}`
-      : '';
+      ? foodNames.map((name) => `  • ${name}`).join('\n')
+      : '  • Уулзаад хамт сонгоно';
 
   const body = [
-    recipientGreeting,
-    '',
-    invitation.headline,
-    '',
-    invitation.message,
-    '',
-    `Хайрласан: ${invitation.senderName} 💖`,
-    '',
-    '━━━━━━━━━━━━━━━━━━━━━━',
-    'Хамт хийх зүйлсийн жагсаалт:',
-    activitiesSection + foodsSection,
-    '',
-    `Уулзах хугацаа: ${dateSummary}`,
-    '━━━━━━━━━━━━━━━━━━━━━━',
-    '',
-    'Урилгаа шууд нээж өдөр, цагаа сонгох бол энд дарна уу 👇',
-    shareUrl,
-  ].join('\n');
+    `💖 БОЛЗООНЫ 1 НҮҮР ТӨЛӨВЛӨГӨӨ (ХАРИУ)`,
+    `━━━━━━━━━━━━━━━━━━━━━━`,
+    `Сайн уу, ${invitation.senderName}!`,
+    `${recipientLabel} таны урилгыг хүлээн авч зөвшөөрлөө 🥰`,
+    ``,
+    `📅 Хэзээ: ${choices.pickedDate} · ${choices.pickedTime}`,
+    `📍 Хаана: ${choices.pickedPlace || 'Хамтдаа уулзаж шийднэ'}`,
+    ``,
+    `🎡 Юу хийх вэ (Хамт хийх зүйлс):`,
+    activitiesBlock,
+    ``,
+    `🍜 Хамт идэх хоол, амттан:`,
+    foodsBlock,
+    choices.customNote ? `\n💌 Хариу зурвас:\n"${choices.customNote}"` : '',
+    `━━━━━━━━━━━━━━━━━━━━━━`,
+    `🌸 Bolzoo Date`,
+  ]
+    .filter((line) => line !== undefined)
+    .join('\n');
 
-  const recipientEmail = (invitation.recipientEmail || '').trim();
-  const subject = `💌 ${invitation.senderName}-с чамд зориулсан онцгой урилга: ${invitation.headline}`;
+  const senderEmail = (invitation.senderEmail || '').trim();
+  const subject = `💖 ${recipientLabel} зөвшөөрлөө! (${choices.pickedDate} · ${choices.pickedTime})`;
 
-  const mailtoUrl = `mailto:${encodeURIComponent(recipientEmail)}?subject=${encodeURIComponent(
+  const mailtoUrl = `mailto:${encodeURIComponent(senderEmail)}?subject=${encodeURIComponent(
     subject
   )}&body=${encodeURIComponent(body)}`;
 
   const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
-    recipientEmail
+    senderEmail
   )}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
   return {
-    recipientEmail,
-    recipientGreeting,
+    senderEmail,
     subject,
     body,
-    activityNames,
-    foodNames,
-    dateSummary,
     mailtoUrl,
     gmailUrl,
+    activityNames,
+    foodNames,
   };
 }

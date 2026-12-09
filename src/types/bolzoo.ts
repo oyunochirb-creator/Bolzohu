@@ -27,11 +27,11 @@ export interface ColorThemeOption {
 export interface InvitationData {
   id: string;
   purpose: InvitationPurpose;
-  // Step 2: Names & Email
+  // Step 2: Names & Sender Email
   crushName: string;
   senderName: string;
   nickname?: string;
-  recipientEmail?: string;
+  senderEmail?: string;
   // Step 3: Vibe, top-to-bottom colors, youtube music
   colorTheme: string;
   musicType: 'youtube' | 'preset';
@@ -59,6 +59,7 @@ export interface InvitationData {
     // Choices made by recipient
     pickedDate?: string;
     pickedTime?: string;
+    pickedPlace?: string;
     pickedActivities?: string[];
     pickedFoods?: string[];
     customNote?: string;

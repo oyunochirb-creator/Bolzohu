@@ -52,7 +52,7 @@ export default function App() {
   const [crushName, setCrushName] = useState<string>('');
   const [senderName, setSenderName] = useState<string>('');
   const [nickname, setNickname] = useState<string>('');
-  const [recipientEmail, setRecipientEmail] = useState<string>('');
+  const [senderEmail, setSenderEmail] = useState<string>('');
   const [colorTheme, setColorTheme] = useState<string>(COLOR_THEMES[0].id);
   const [musicType, setMusicType] = useState<'youtube' | 'preset'>('youtube');
   const [youtubeQuery, setYoutubeQuery] = useState<string>('Stephen Sanchez - Until I Found You');
@@ -146,7 +146,7 @@ export default function App() {
       crushName: crushName || 'Миний Crush',
       senderName: senderName || 'Нууц бишрэгч',
       nickname,
-      recipientEmail: recipientEmail.trim(),
+      senderEmail: senderEmail.trim(),
       colorTheme,
       musicType,
       youtubeQuery,
@@ -189,7 +189,7 @@ export default function App() {
     setCrushName('');
     setSenderName('');
     setNickname('');
-    setRecipientEmail('');
+    setSenderEmail('');
     setPurpose('crush_date');
     setHeadline(PURPOSES[0].defaultHeadline);
     setMessage(PURPOSES[0].defaultMessage);
@@ -285,11 +285,11 @@ export default function App() {
             crushName={crushName}
             senderName={senderName}
             nickname={nickname}
-            recipientEmail={recipientEmail}
+            senderEmail={senderEmail}
             onChangeCrushName={setCrushName}
             onChangeSenderName={setSenderName}
             onChangeNickname={setNickname}
-            onChangeRecipientEmail={setRecipientEmail}
+            onChangeSenderEmail={setSenderEmail}
             onPrev={handlePrevStep}
             onNext={handleNextStep}
           />
@@ -339,7 +339,7 @@ export default function App() {
         {currentStep === 5 && (
           <Step5Share
             invitation={getCurrentInvitationObject()}
-            onChangeRecipientEmail={setRecipientEmail}
+            onChangeSenderEmail={setSenderEmail}
             onPreviewLive={() => {
               setIsSharedLinkMode(false);
               setLivePreviewInvite(getCurrentInvitationObject());
