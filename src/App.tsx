@@ -11,21 +11,48 @@ import { SavedInvitationsModal } from './components/bolzoo/SavedInvitationsModal
 import { LiveMiniPreview } from './components/bolzoo/LiveMiniPreview.tsx';
 import { InvitationData, InvitationPurpose } from './types/bolzoo.ts';
 import { PURPOSES, MUSIC_TRACKS, COLOR_THEMES } from './data/bolzooData.ts';
+import { decodeInvitationFromUrl } from './utils/invitationShare.ts';
 
 const LOCAL_STORAGE_KEY = 'bolzoo_invitations_v1';
 
+function resolveSharedInvitationFromLocation(): InvitationData | null {
+  if (typeof window === 'undefined') return null;
+  const { invitation, legacyId } = decodeInvitationFromUrl(
+    window.location.hash,
+    window.location.search
+  );
+  if (invitation) return invitation;
+
+  if (legacyId) {
+    try {
+      const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (stored) {
+        const list: InvitationData[] = JSON.parse(stored);
+        const found = list.find((item) => item.id === legacyId);
+        if (found) return found;
+      }
+    } catch {
+      // ignore localStorage error
+    }
+  }
+  return null;
+}
+
 export default function App() {
+  const initialShared = resolveSharedInvitationFromLocation();
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [maxReachedStep, setMaxReachedStep] = useState<number>(1);
   const [savedInvitations, setSavedInvitations] = useState<InvitationData[]>([]);
   const [isSavedModalOpen, setIsSavedModalOpen] = useState<boolean>(false);
-  const [livePreviewInvite, setLivePreviewInvite] = useState<InvitationData | null>(null);
+  const [livePreviewInvite, setLivePreviewInvite] = useState<InvitationData | null>(initialShared);
+  const [isSharedLinkMode, setIsSharedLinkMode] = useState<boolean>(Boolean(initialShared));
 
   // Active form data
   const [purpose, setPurpose] = useState<InvitationPurpose>('crush_date');
   const [crushName, setCrushName] = useState<string>('');
   const [senderName, setSenderName] = useState<string>('');
   const [nickname, setNickname] = useState<string>('');
+  const [recipientEmail, setRecipientEmail] = useState<string>('');
   const [colorTheme, setColorTheme] = useState<string>(COLOR_THEMES[0].id);
   const [musicType, setMusicType] = useState<'youtube' | 'preset'>('youtube');
   const [youtubeQuery, setYoutubeQuery] = useState<string>('Stephen Sanchez - Until I Found You');
@@ -62,22 +89,10 @@ export default function App() {
     }
 
     const checkHash = () => {
-      const hash = window.location.hash;
-      if (hash.startsWith('#invite=')) {
-        const id = hash.replace('#invite=', '');
-        try {
-          const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
-          if (stored) {
-            const list: InvitationData[] = JSON.parse(stored);
-            const found = list.find((item) => item.id === id);
-            if (found) {
-              setLivePreviewInvite(found);
-              return;
-            }
-          }
-        } catch {
-          // ignore
-        }
+      const resolved = resolveSharedInvitationFromLocation();
+      if (resolved) {
+        setLivePreviewInvite(resolved);
+        setIsSharedLinkMode(true);
       }
     };
 
@@ -131,6 +146,7 @@ export default function App() {
       crushName: crushName || 'Миний Crush',
       senderName: senderName || 'Нууц бишрэгч',
       nickname,
+      recipientEmail: recipientEmail.trim(),
       colorTheme,
       musicType,
       youtubeQuery,
@@ -173,10 +189,15 @@ export default function App() {
     setCrushName('');
     setSenderName('');
     setNickname('');
+    setRecipientEmail('');
     setPurpose('crush_date');
     setHeadline(PURPOSES[0].defaultHeadline);
     setMessage(PURPOSES[0].defaultMessage);
     setLivePreviewInvite(null);
+    setIsSharedLinkMode(false);
+    if (window.location.search) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
     window.location.hash = '';
   };
 
@@ -190,15 +211,18 @@ export default function App() {
     }
   };
 
-  // If in recipient live preview mode (e.g. clicked "Урилгыг үзэх" or opened via link)
+  // If in recipient live preview mode (e.g. clicked "Урилгыг үзэх" or opened via shared link)
   if (livePreviewInvite) {
     return (
       <InvitationLiveView
         invitation={livePreviewInvite}
+        isSharedView={isSharedLinkMode}
         onBackToEdit={() => {
           setLivePreviewInvite(null);
+          setIsSharedLinkMode(false);
           window.location.hash = '';
         }}
+        onCreateOwn={handleStartNew}
         onSaveResponse={(response) => {
           const updatedInvite: InvitationData = {
             ...livePreviewInvite,
@@ -209,7 +233,10 @@ export default function App() {
           };
           setLivePreviewInvite(updatedInvite);
           setSavedInvitations((prev) => {
-            const list = prev.map((item) => (item.id === updatedInvite.id ? updatedInvite : item));
+            const exists = prev.some((item) => item.id === updatedInvite.id);
+            const list = exists
+              ? prev.map((item) => (item.id === updatedInvite.id ? updatedInvite : item))
+              : [updatedInvite, ...prev];
             try {
               localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
             } catch {
@@ -258,9 +285,11 @@ export default function App() {
             crushName={crushName}
             senderName={senderName}
             nickname={nickname}
+            recipientEmail={recipientEmail}
             onChangeCrushName={setCrushName}
             onChangeSenderName={setSenderName}
             onChangeNickname={setNickname}
+            onChangeRecipientEmail={setRecipientEmail}
             onPrev={handlePrevStep}
             onNext={handleNextStep}
           />
@@ -310,7 +339,11 @@ export default function App() {
         {currentStep === 5 && (
           <Step5Share
             invitation={getCurrentInvitationObject()}
-            onPreviewLive={() => setLivePreviewInvite(getCurrentInvitationObject())}
+            onChangeRecipientEmail={setRecipientEmail}
+            onPreviewLive={() => {
+              setIsSharedLinkMode(false);
+              setLivePreviewInvite(getCurrentInvitationObject());
+            }}
             onStartNew={handleStartNew}
             onPrev={handlePrevStep}
           />
@@ -320,7 +353,10 @@ export default function App() {
       {/* 4. REAL-TIME CORNER LIVE MINI PREVIEW */}
       <LiveMiniPreview
         invitation={getCurrentInvitationObject()}
-        onOpenFullPreview={() => setLivePreviewInvite(getCurrentInvitationObject())}
+        onOpenFullPreview={() => {
+          setIsSharedLinkMode(false);
+          setLivePreviewInvite(getCurrentInvitationObject());
+        }}
       />
 
       {/* 5. Soft Footer */}

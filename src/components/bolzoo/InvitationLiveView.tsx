@@ -1,13 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Heart, Volume2, VolumeX, Sparkles, Check, ArrowLeft, Calendar, Utensils, Compass, Youtube, CheckSquare, Square, Send, Clock } from 'lucide-react';
+import { Volume2, VolumeX, Sparkles, Check, ArrowLeft, Calendar, Utensils, Compass, Youtube, CheckSquare, Square, Send, Clock, Copy } from 'lucide-react';
 import { InvitationData } from '../../types/bolzoo.ts';
 import { COLOR_THEMES, MUSIC_TRACKS, FOOD_OPTIONS, ACTIVITY_OPTIONS, PRESET_DATE_OPTIONS } from '../../data/bolzooData.ts';
 import { DateCalendarPicker } from './DateCalendarPicker.tsx';
 
 interface InvitationLiveViewProps {
   invitation: InvitationData;
+  isSharedView?: boolean;
   onBackToEdit?: () => void;
+  onCreateOwn?: () => void;
   onSaveResponse?: (response: {
     accepted: boolean;
     pickedDate?: string;
@@ -20,9 +22,12 @@ interface InvitationLiveViewProps {
 
 export const InvitationLiveView: React.FC<InvitationLiveViewProps> = ({
   invitation,
+  isSharedView = false,
   onBackToEdit,
+  onCreateOwn,
   onSaveResponse,
 }) => {
+  const [copiedReply, setCopiedReply] = useState<boolean>(false);
   const [isOpenEnvelope, setIsOpenEnvelope] = useState<boolean>(false);
   const [isPlayingMusic, setIsPlayingMusic] = useState<boolean>(false);
   const [isAccepted, setIsAccepted] = useState<boolean>(
@@ -166,7 +171,7 @@ export const InvitationLiveView: React.FC<InvitationLiveViewProps> = ({
 
       {/* Top Floating Controls */}
       <div className="fixed top-4 left-4 right-4 z-40 flex items-center justify-between max-w-4xl mx-auto pointer-events-auto">
-        {onBackToEdit && (
+        {!isSharedView && onBackToEdit ? (
           <button
             type="button"
             onClick={onBackToEdit}
@@ -175,7 +180,15 @@ export const InvitationLiveView: React.FC<InvitationLiveViewProps> = ({
             <ArrowLeft className="w-4 h-4" />
             <span>Засах хуудас руу буцах</span>
           </button>
-        )}
+        ) : isSharedView && onCreateOwn ? (
+          <button
+            type="button"
+            onClick={onCreateOwn}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/80 backdrop-blur-md border border-[#F8D7E2] text-[11px] sm:text-xs font-bold text-[#FF6B9D] hover:bg-white shadow-sm cursor-pointer"
+          >
+            <span>🌸 Өөрийн урилга хийх</span>
+          </button>
+        ) : null}
 
         {isOpenEnvelope && (
           <button
@@ -285,6 +298,61 @@ export const InvitationLiveView: React.FC<InvitationLiveViewProps> = ({
                 </div>
               </div>
 
+              {/* Proposed Activities & Foods List ("Хамт хийх зүйлсийн жагсаалт") */}
+              {(invitation.selectedActivities.length > 0 || invitation.selectedFoods.length > 0) && (
+                <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-pink-50/85 via-white/90 to-sky-50/85 border border-[#F8D7E2] space-y-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-xs sm:text-sm font-black text-[#4A3E4E] font-rounded flex items-center gap-1.5">
+                      <Compass className="w-4 h-4 text-[#FF6B9D]" />
+                      <span>Хамт хийх зүйлсийн жагсаалт</span>
+                    </span>
+                    <span className="text-[11px] font-bold text-[#FF4D82] bg-white px-2.5 py-0.5 rounded-full border border-pink-200">
+                      {invitation.letRecipientChooseDate
+                        ? 'Цагаа чи өөрөө сонгоно 🌸'
+                        : [invitation.suggestedDateDay || invitation.dateDay, invitation.suggestedDateTime || invitation.dateTime]
+                            .filter(Boolean)
+                            .join(' · ')}
+                    </span>
+                  </div>
+
+                  {invitation.selectedActivities.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {invitation.selectedActivities.map((actId) => {
+                        const act = ACTIVITY_OPTIONS.find((a) => a.id === actId);
+                        if (!act) return null;
+                        return (
+                          <span
+                            key={act.id}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white border border-sky-200/80 text-xs font-bold text-[#4A3E4E] shadow-xs"
+                          >
+                            <span>{act.emoji}</span>
+                            <span>{act.name}</span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {invitation.selectedFoods.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {invitation.selectedFoods.map((foodId) => {
+                        const food = FOOD_OPTIONS.find((f) => f.id === foodId);
+                        if (!food) return null;
+                        return (
+                          <span
+                            key={food.id}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-pink-50/90 border border-pink-200 text-xs font-bold text-[#FF4D82]"
+                          >
+                            <span>{food.emoji}</span>
+                            <span>{food.name}</span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* INTERACTIVE RSVP FLOW */}
               {!isAccepted ? (
                 /* Step 1: Initial Question: Хамт болзоонд явах уу? */
@@ -378,6 +446,46 @@ export const InvitationLiveView: React.FC<InvitationLiveViewProps> = ({
                       </div>
                     )}
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const acts = chosenActivities
+                        .map((aId) => ACTIVITY_OPTIONS.find((a) => a.id === aId)?.name)
+                        .filter(Boolean)
+                        .join(', ');
+                      const foods = chosenFoods
+                        .map((fId) => FOOD_OPTIONS.find((f) => f.id === fId)?.name)
+                        .filter(Boolean)
+                        .join(', ');
+                      const summaryText = [
+                        `💖 ${invitation.senderName}-д зориулсан хариу:`,
+                        `✅ Тэгье! Болзоонд явна 🥰`,
+                        `📅 Хугацаа: ${chosenDate} (${chosenTime})`,
+                        acts ? `🎡 Хамт хийх зүйлс: ${acts}` : '',
+                        foods ? `🍜 Хамт идэх хоол: ${foods}` : '',
+                        recipientNote ? `💌 Зурвас: ${recipientNote}` : '',
+                      ]
+                        .filter(Boolean)
+                        .join('\n');
+                      navigator.clipboard.writeText(summaryText);
+                      setCopiedReply(true);
+                      setTimeout(() => setCopiedReply(false), 2500);
+                    }}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white border border-pink-200 text-xs sm:text-sm font-bold text-[#FF4D82] hover:bg-pink-50 transition-all cursor-pointer shadow-xs"
+                  >
+                    {copiedReply ? (
+                      <>
+                        <Check className="w-4 h-4 text-emerald-500" />
+                        <span>Хариу хуулагдлаа! Чатаар явуулаарай 💌</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-4 h-4" />
+                        <span>Хариугаа хуулж {invitation.senderName}-д илгээх</span>
+                      </>
+                    )}
+                  </button>
                 </motion.div>
               ) : (
                 /* Step 2: RECIPIENT CHOOSES TIME & ACTIVITIES & FOOD */

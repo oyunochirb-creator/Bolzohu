@@ -27,10 +27,11 @@ export interface ColorThemeOption {
 export interface InvitationData {
   id: string;
   purpose: InvitationPurpose;
-  // Step 2: Names
+  // Step 2: Names & Email
   crushName: string;
   senderName: string;
   nickname?: string;
+  recipientEmail?: string;
   // Step 3: Vibe, top-to-bottom colors, youtube music
   colorTheme: string;
   musicType: 'youtube' | 'preset';

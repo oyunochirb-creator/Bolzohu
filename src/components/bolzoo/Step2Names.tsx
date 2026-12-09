@@ -1,24 +1,30 @@
 import React from 'react';
-import { ArrowLeft, ArrowRight, UserCheck, Heart, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Heart, Mail } from 'lucide-react';
 
 interface Step2NamesProps {
   crushName: string;
   senderName: string;
   nickname: string;
+  recipientEmail: string;
   onChangeCrushName: (val: string) => void;
   onChangeSenderName: (val: string) => void;
   onChangeNickname: (val: string) => void;
+  onChangeRecipientEmail: (val: string) => void;
   onPrev: () => void;
   onNext: () => void;
 }
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const Step2Names: React.FC<Step2NamesProps> = ({
   crushName,
   senderName,
   nickname,
+  recipientEmail,
   onChangeCrushName,
   onChangeSenderName,
   onChangeNickname,
+  onChangeRecipientEmail,
   onPrev,
   onNext,
 }) => {
@@ -31,20 +37,25 @@ export const Step2Names: React.FC<Step2NamesProps> = ({
     'Шоколадхан 🍫',
   ];
 
-  const canProceed = crushName.trim().length > 0 && senderName.trim().length > 0;
+  const trimmedEmail = recipientEmail.trim();
+  const isEmailValid = trimmedEmail.length === 0 || EMAIL_REGEX.test(trimmedEmail);
+  const canProceed =
+    crushName.trim().length > 0 &&
+    senderName.trim().length > 0 &&
+    isEmailValid;
 
   return (
     <div className="w-full max-w-2xl mx-auto space-y-8 animate-in fade-in duration-300">
       <div className="text-center space-y-3">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-pink-100 text-[#FF4D82] text-xs font-bold border border-pink-200">
           <Heart className="w-3.5 h-3.5 fill-[#FF4D82]" />
-          <span>Алхам 2: Нэрсээ бичээрэй</span>
+          <span>Алхам 2: Нэрс & E-Mail</span>
         </div>
         <h2 className="text-2xl sm:text-4xl font-black text-[#4A3E4E] font-rounded tracking-tight">
           Урилгыг хэнд зориулах вэ? 💕
         </h2>
         <p className="text-sm text-[#7B6A7C] font-body">
-          Түүний нэр болон өөрийн нэрээ оруулаарай.
+          Түүний нэр, E-Mail хаяг болон өөрийн нэрээ оруулаарай.
         </p>
       </div>
 
@@ -66,6 +77,36 @@ export const Step2Names: React.FC<Step2NamesProps> = ({
             />
             <span className="absolute right-4 top-3.5 text-xl">✨</span>
           </div>
+        </div>
+
+        {/* Recipient Email */}
+        <div>
+          <label className="block text-sm font-bold text-[#4A3E4E] mb-2 font-rounded">
+            Хүлээн авагчийн E-Mail хаяг
+          </label>
+          <div className="relative">
+            <input
+              type="email"
+              placeholder="Жишээ: crush@gmail.com"
+              value={recipientEmail}
+              onChange={(e) => onChangeRecipientEmail(e.target.value)}
+              className={`w-full pl-11 pr-5 py-3.5 rounded-2xl bg-white border-2 text-[#4A3E4E] placeholder-[#B5A3B3] text-base focus:outline-none focus:ring-4 transition-all font-body font-bold ${
+                isEmailValid
+                  ? 'border-[#F8D7E2] focus:border-[#A0C4FF] focus:ring-blue-100'
+                  : 'border-rose-400 focus:border-rose-500 focus:ring-rose-100'
+              }`}
+            />
+            <Mail className="w-4 h-4 text-[#FF6B9D] absolute left-4 top-4" />
+          </div>
+          {!isEmailValid ? (
+            <p className="text-xs text-rose-500 font-bold mt-1.5">
+              Зөв E-Mail хаяг оруулна уу (жишээ нь: name@gmail.com).
+            </p>
+          ) : (
+            <p className="text-xs text-[#8B7489] mt-1.5">
+              Энэ E-Mail рүү &ldquo;Сайн уу, {crushName || 'Миний Crush'} минь,&rdquo; хэсгээс хамт хийх зүйлсийн жагсаалт хүртэлх урилгыг илгээх боломжтой.
+            </p>
+          )}
         </div>
 
         {/* Sender name */}
@@ -117,13 +158,18 @@ export const Step2Names: React.FC<Step2NamesProps> = ({
 
         {/* Live preview banner */}
         {crushName && senderName && (
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-pink-50 via-white to-blue-50 border border-pink-200 text-center animate-in fade-in">
-            <span className="text-xs uppercase tracking-wider text-[#FF6B9D] font-bold block mb-1">
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-pink-50 via-white to-blue-50 border border-pink-200 text-center animate-in fade-in space-y-1">
+            <span className="text-xs uppercase tracking-wider text-[#FF6B9D] font-bold block">
               Урилгын хаяглалт:
             </span>
             <div className="text-base sm:text-lg font-black text-[#4A3E4E] font-rounded">
               {nickname ? `${nickname} (${crushName})` : crushName} 💖 {senderName}-с
             </div>
+            {trimmedEmail && isEmailValid && (
+              <div className="text-xs text-[#6E5A6D] font-medium">
+                ✉️ E-Mail: <strong>{trimmedEmail}</strong>
+              </div>
+            )}
           </div>
         )}
       </div>
